@@ -1,0 +1,94 @@
+#include <WiFi.h>
+#include "time.h"
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+// WiFi credentials
+const char* ssid     = "YOUR_WIFI_SSID";
+const char* password = "YOUR_WIFI_PASSWORD";
+
+// OLED setup
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+#define OLED_RESET    -1
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+
+// LED pin
+const int ledPin = 2;
+
+void setup() {
+  Serial.begin(115200);
+  Wire.begin(7, 6);
+  pinMode(ledPin, OUTPUT);
+
+  // Start OLED
+  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) { // 0x3C is default I2C address
+    Serial.println("OLED failed");
+    while (true);
+  }
+  display.clearDisplay();
+  display.setTextSize(1);
+  display.setTextColor(WHITE);
+
+  // Connect to Wi-Fi
+  WiFi.begin(ssid, password);
+  display.println("Connecting to WiFi...");
+  display.display();
+
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+  display.println("WiFi connected");
+  display.display();
+  delay(1000);
+
+  // Set Cape Town timezone (UTC+2)
+  configTime(2 * 3600, 0, "pool.ntp.org");
+
+  // Wait for time to sync
+  struct tm timeinfo;
+  while (!getLocalTime(&timeinfo)) {
+    display.clearDisplay();
+    display.setCursor(0, 0);
+    display.println("Waiting for time...");
+    display.display();
+    delay(500);
+  }
+}
+
+void loop() {
+  struct tm timeinfo;
+  if (getLocalTime(&timeinfo)) {
+    int hour = timeinfo.tm_hour;
+    int minute = timeinfo.tm_min;
+    int second = timeinfo.tm_sec;
+
+    // Format time string
+    char timeStr[16];
+    sprintf(timeStr, "%02d:%02d:%02d", hour, minute, second);
+
+    // LED logic
+    bool ledState = (hour == 9 && minute == 39);
+    digitalWrite(ledPin, ledState ? HIGH : LOW);
+
+    // Update OLED
+    display.clearDisplay();
+    display.setCursor(0, 0);
+    display.println("My City Name:");
+    display.println("");
+    display.println(timeStr);
+    display.println("");
+    display.print("LED Status: ");
+    display.println(ledState ? "ON" : "OFF");
+    display.display();
+  } else {
+    display.clearDisplay();
+    display.setCursor(0, 0);
+    display.println("Time fetch error");
+    display.display();
+  }
+
+  delay(1000); // Update every second
+}
